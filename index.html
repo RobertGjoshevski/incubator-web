@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3eadc">
+  <meta name="description" content="Watch and control your RGsoft Egg-Cubator from anywhere.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Egg-Cubator">
+  <title>Egg-Cubator</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/app-192.png">
+  <link rel="apple-touch-icon" href="icons/app-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,650&family=Noto+Sans:wght@400;500;600&family=Noto+Serif:wght@600;700&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <section id="view-auth" hidden>
+    <div class="shell">
+      <form id="auth-form" class="card auth">
+        <div class="auth-bar">
+          <p class="quiet">RGsoft</p>
+          <div class="lang" data-lang-select></div>
+        </div>
+        <h1>Egg-Cubator</h1>
+        <p id="auth-blurb" class="quiet">Welcome back. You will only see incubators linked to this login.</p>
+        <label for="auth-email" data-i18n="EMAIL">Email</label>
+        <input id="auth-email" name="email" type="email" autocomplete="username" required>
+        <label for="auth-password" data-i18n="PASSWORD">Password</label>
+        <input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="6" required>
+        <p id="auth-error" class="error" role="status"></p>
+        <div class="row">
+          <button id="auth-submit" class="solid" type="submit">Sign in</button>
+          <button id="auth-switch" class="ghost" type="button">New here</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section id="view-claim" hidden>
+    <div class="shell">
+      <header class="top">
+        <div>
+          <div class="brand-row">
+            <p class="quiet">RGsoft</p>
+            <div class="lang" data-lang-select></div>
+          </div>
+          <h1 class="brand">Egg-<span>Cubator</span></h1>
+          <p class="quiet" data-i18n="CLAIM_LEAD">Link this login to your incubator.</p>
+        </div>
+        <div class="actions">
+          <button class="ghost" type="button" data-install data-i18n="INSTALL" hidden>Install app</button>
+          <button class="ghost" type="button" data-signout data-i18n="SIGN_OUT">Sign out</button>
+        </div>
+      </header>
+      <p class="install-note quiet" data-install-note hidden></p>
+      <p id="claim-notice" class="banner" hidden></p>
+      <form id="claim-form" class="card">
+        <h2 data-i18n="LINK_TITLE">Link an incubator</h2>
+        <p class="quiet" data-i18n="LINK_HELP">On the box, open Settings, then Cloud, and press Pair. Enter the code from that screen. Anyone with an account can enter the same code while Pair is on, and they will all see this incubator.</p>
+        <label for="claim-code" data-i18n="CODE">Incubator code</label>
+        <input id="claim-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XX" required>
+        <p id="claim-error" class="error" role="status"></p>
+        <div class="row">
+          <button class="solid" type="submit" data-i18n="LINK_BTN">Link incubator</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section id="view-dash" hidden>
+    <div class="shell">
+      <header class="top">
+        <div>
+          <div class="brand-row">
+            <p class="quiet">RGsoft</p>
+            <div class="lang" data-lang-select></div>
+          </div>
+          <h1 class="brand" id="dash-title">Egg-<span>Cubator</span></h1>
+          <p class="quiet"><span id="dash-code"></span> · <span id="dash-seen">Online</span></p>
+        </div>
+        <div class="actions">
+          <button class="ghost" type="button" data-install data-i18n="INSTALL" hidden>Install app</button>
+          <button class="ghost" type="button" data-signout data-i18n="SIGN_OUT">Sign out</button>
+        </div>
+      </header>
+      <p class="install-note quiet" data-install-note hidden></p>
+      <p id="dash-notice" class="banner" hidden></p>
+      <p id="dash-error" class="banner" hidden></p>
+      <div id="device-switcher" class="devices" hidden></div>
+
+      <section class="card panel">
+        <div class="board">
+          <article class="egg-card">
+            <img id="egg-img" alt="" width="112" height="112">
+            <h2 id="egg-name">Chicken</h2>
+            <div class="progress" aria-hidden="true"><span id="egg-progress"></span></div>
+            <p id="egg-day" class="quiet">Not incubating</p>
+            <p id="egg-lockdown" class="lock" data-i18n="LOCKDOWN" hidden>Lockdown</p>
+          </article>
+
+          <article class="gauge-card" id="temp-card" role="button" tabindex="0">
+            <div class="gauge-top">
+              <span data-i18n="TEMPERATURE">Temperature</span>
+              <div id="heat-icon" class="actuator heat" data-i18n-title="HEATER" title="Heater">
+                <svg viewBox="0 0 32 32" aria-hidden="true">
+                  <path d="M5 7h20l3 3.5H8L5 14h20l3 3.5H5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span id="heat-state">Off</span>
+              </div>
+            </div>
+            <svg class="gauge" viewBox="0 0 200 118" role="img" data-i18n-aria="TEMPERATURE" aria-label="Temperature">
+              <path id="temp-track" class="track"></path>
+              <path id="temp-arc" class="fill temp"></path>
+              <line id="temp-tick" class="tick"></line>
+              <text class="value" x="100" y="96" text-anchor="middle">
+                <tspan id="temp-value">--</tspan><tspan class="unit" dx="3">°C</tspan>
+              </text>
+            </svg>
+            <div class="gauge-scale"><span id="temp-min"></span><span id="temp-max"></span></div>
+            <p id="temp-target" class="quiet"></p>
+          </article>
+
+          <article class="gauge-card" id="hum-card" role="button" tabindex="0">
+            <div class="gauge-top">
+              <span data-i18n="HUMIDITY">Humidity</span>
+              <div id="drop-icon" class="actuator humid" data-i18n-title="HUMIDIFIER" title="Humidifier">
+                <svg viewBox="0 0 32 32" aria-hidden="true">
+                  <path d="M16 4s-9 10-9 16a9 9 0 1 0 18 0c0-6-9-16-9-16z" fill="currentColor"/>
+                  <circle cx="12.5" cy="18" r="2" fill="#f3eadc"/>
+                </svg>
+                <span id="drop-state">Off</span>
+              </div>
+            </div>
+            <svg class="gauge" viewBox="0 0 200 118" role="img" data-i18n-aria="HUMIDITY" aria-label="Humidity">
+              <path id="hum-track" class="track"></path>
+              <path id="hum-arc" class="fill hum"></path>
+              <line id="hum-tick" class="tick"></line>
+              <text class="value" x="100" y="96" text-anchor="middle">
+                <tspan id="hum-value">--</tspan><tspan class="unit" dx="3">%</tspan>
+              </text>
+            </svg>
+            <div class="gauge-scale"><span id="hum-min">0</span><span id="hum-max">100</span></div>
+            <p id="hum-target" class="quiet"></p>
+          </article>
+
+          <article id="turner" class="turner">
+            <div class="turner-head">
+              <div>
+                <strong data-i18n="TURNER">Turner</strong>
+                <span id="turner-state" class="quiet"></span>
+              </div>
+              <button id="fan-icon" class="actuator fan tap" type="button" data-i18n-title="TAP_AIR" title="Tap for fresh air">
+                <svg viewBox="0 0 32 32" aria-hidden="true">
+                  <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="1.7"/>
+                  <g class="blades" fill="currentColor">
+                    <ellipse cx="16" cy="8.2" rx="3.1" ry="5.4"/>
+                    <ellipse cx="16" cy="8.2" rx="3.1" ry="5.4" transform="rotate(90 16 16)"/>
+                    <ellipse cx="16" cy="8.2" rx="3.1" ry="5.4" transform="rotate(180 16 16)"/>
+                    <ellipse cx="16" cy="8.2" rx="3.1" ry="5.4" transform="rotate(270 16 16)"/>
+                  </g>
+                  <circle class="hub" cx="16" cy="16" r="2.3"/>
+                </svg>
+                <span id="fan-state">Fresh air off</span>
+              </button>
+            </div>
+            <button id="turn-now" class="tap turn-hit" type="button">
+              <div class="tray">
+                <span class="side" data-i18n="LEFT_UPPER">LEFT</span>
+                <div id="turner-rail" class="rail">
+                  <div id="turner-eggs" class="eggs"><i></i><i></i><i></i></div>
+                </div>
+                <span class="side" data-i18n="RIGHT_UPPER">RIGHT</span>
+              </div>
+              <p id="turner-next" class="quiet"></p>
+              <p id="turn-hint" class="quiet"></p>
+            </button>
+          </article>
+        </div>
+      </section>
+
+      <section class="card history" id="history">
+        <div class="history-head">
+          <h2 data-i18n="HISTORY">History</h2>
+          <div class="history-tools">
+            <div class="seg" role="group" data-i18n-aria="RANGE" aria-label="Range">
+              <button id="range-all" class="ghost" type="button" aria-pressed="true" data-i18n="RANGE_ALL">All</button>
+              <button id="range-24h" class="ghost" type="button" aria-pressed="false" data-i18n="RANGE_24H">24h</button>
+              <button id="range-1h" class="ghost" type="button" aria-pressed="false" data-i18n="RANGE_1H">1h</button>
+            </div>
+            <div class="seg" role="group" data-i18n-aria="HISTORY" aria-label="History">
+              <button id="graph-temp" class="ghost" type="button" aria-pressed="true" data-i18n="TEMPERATURE">Temperature</button>
+              <button id="graph-hum" class="ghost" type="button" aria-pressed="false" data-i18n="HUMIDITY">Humidity</button>
+            </div>
+          </div>
+        </div>
+        <p class="quiet" data-i18n="HISTORY_HELP">The strip under the line shows when the heater or humidifier was on.</p>
+        <p id="plot-empty" class="quiet">No readings yet. They appear once the updated incubator is online.</p>
+        <div id="plot-wrap" class="plot-wrap" hidden>
+          <canvas id="climate-plot" width="640" height="220"></canvas>
+          <div class="plot-meta">
+            <span id="plot-start"></span>
+            <span id="plot-stats"></span>
+            <span id="plot-end"></span>
+          </div>
+          <p id="plot-legend" class="plot-legend"></p>
+        </div>
+      </section>
+
+      <form id="controls-form" class="card controls">
+        <h2 data-i18n="CONTROLS">Controls</h2>
+        <p class="quiet" data-i18n="CONTROLS_HELP">The incubator picks these up within a few seconds. The box still enforces its own safety limits.</p>
+        <div class="grid">
+          <div>
+            <label for="egg-select" data-i18n="EGG">Egg</label>
+            <select id="egg-select"></select>
+            <p id="egg-lock" class="quiet" data-i18n="EGG_LOCKED" hidden>Egg type stays locked until this hatch finishes.</p>
+          </div>
+          <div>
+            <label for="turn" data-i18n="TURN_INTERVAL">Turn interval</label>
+            <select id="turn"></select>
+          </div>
+          <div>
+            <label for="temp" data-i18n="TEMPERATURE">Temperature</label>
+            <input id="temp" type="number" min="35" max="39.5" step="0.1">
+            <label class="check" for="temp-hold"><input id="temp-hold" type="checkbox"><span data-i18n="HOLD_TEMP">Hold this temperature</span></label>
+          </div>
+          <div>
+            <label for="hum" data-i18n="HUMIDITY">Humidity</label>
+            <input id="hum" type="number" min="35" max="80" step="1">
+            <label class="check" for="hum-hold"><input id="hum-hold" type="checkbox"><span data-i18n="HOLD_HUM">Hold this humidity</span></label>
+          </div>
+          <div>
+            <label for="vent-every" data-i18n="FRESH_AIR">Fresh air</label>
+            <select id="vent-every"></select>
+          </div>
+          <div>
+            <label for="vent-run" data-i18n="FRESH_AIR_RUN">Fresh air run</label>
+            <select id="vent-run"></select>
+          </div>
+          <div>
+            <label for="turn-duration" data-i18n="TURN_DURATION">Turn duration (sec)</label>
+            <input id="turn-duration" type="number" min="3" max="60" step="1">
+          </div>
+        </div>
+        <div class="row">
+          <button class="solid" type="submit" data-i18n="SAVE_CONTROLS">Save controls</button>
+          <button id="hatch-btn" class="ghost" type="button">Start hatch</button>
+        </div>
+        <div id="confirm-box" class="confirm" hidden>
+          <p id="confirm-text"></p>
+          <div class="row">
+            <button id="confirm-yes" class="solid" type="button" data-i18n="CONFIRM">Confirm</button>
+            <button id="confirm-no" class="ghost" type="button" data-i18n="CANCEL">Cancel</button>
+          </div>
+        </div>
+      </form>
+
+      <section class="card access" id="access-card">
+        <h2 data-i18n="NAME">Name</h2>
+        <form id="name-form">
+          <label for="box-name" data-i18n="NAME_LABEL">Name on the incubator</label>
+          <input id="box-name" maxlength="20" autocomplete="off" data-i18n-placeholder="NAME_PLACEHOLDER" placeholder="House 1">
+          <p class="quiet" data-i18n="NAME_HELP">This name shows here and on the incubator screen, so each box is easy to tell apart.</p>
+          <p id="name-error" class="error" role="status"></p>
+          <div class="row">
+            <button class="solid" type="submit" data-i18n="SAVE_NAME">Save name</button>
+          </div>
+        </form>
+        <div id="owner-tools">
+          <h2 data-i18n="ACCESS_TITLE">Who can open it</h2>
+          <p class="quiet"><span data-i18n="ACCESS_BEFORE">Press Pair on the incubator. Each person signs in and enters the code </span><strong id="share-code"></strong><span data-i18n="ACCESS_AFTER">. They can then watch and control it. Unlink the box before you sell it, then the buyer presses Pair and enters the same code on their account.</span></p>
+          <ul id="member-list" class="members"></ul>
+          <p id="share-error" class="error" role="status"></p>
+          <button id="unlink-btn" class="danger" type="button" data-i18n="UNLINK">Unlink incubator</button>
+          <div id="unlink-box" class="confirm" hidden>
+            <p data-i18n="UNLINK_CONFIRM">Unlink this incubator? Everyone who joined with the code loses access too. The next person can link it after they press Pair on the box.</p>
+            <div class="row">
+              <button id="unlink-yes" class="danger" type="button" data-i18n="UNLINK_YES">Unlink</button>
+              <button id="unlink-no" class="ghost" type="button" data-i18n="CANCEL">Cancel</button>
+            </div>
+          </div>
+        </div>
+        <p id="shared-note" class="quiet" data-i18n="SHARED_NOTE" hidden>You joined this incubator with its code. The first account can remove people or unlink it.</p>
+      </section>
+
+      <details class="more card">
+        <summary data-i18n="LINK_ANOTHER">Link another incubator</summary>
+        <form id="extra-form">
+          <p class="quiet" data-i18n="LINK_ANOTHER_HELP">Press Pair on the box, then enter its code. The same code works for every account while Pair is on.</p>
+          <label for="extra-code" data-i18n="CODE">Incubator code</label>
+          <input id="extra-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XX" required>
+          <p id="extra-error" class="error" role="status"></p>
+          <div class="row">
+            <button class="solid" type="submit" data-i18n="LINK_BTN">Link incubator</button>
+          </div>
+        </form>
+      </details>
+    </div>
+  </section>
+
+  <script src="i18n.js"></script>
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
