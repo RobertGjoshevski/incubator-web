@@ -732,7 +732,7 @@ authForm.addEventListener("submit", async (event) => {
     : await client.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: new URL("./", window.location.href).href }
+      options: { emailRedirectTo: "https://incubator.rgsoft.org/" }
     });
   if (result.error) {
     setStatus(authError, { text: result.error.message });
