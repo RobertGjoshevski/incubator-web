@@ -461,6 +461,15 @@ button:disabled { cursor: default; }
 
 .seg { display: flex; gap: 8px; flex-wrap: wrap; }
 
+.seg.ranges { flex-wrap: nowrap; gap: 4px; }
+
+.seg.ranges button {
+  padding: 3px 8px;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
 .seg button[aria-pressed="true"] {
   background: var(--ink);
   color: #fffaf3;

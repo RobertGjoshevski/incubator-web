@@ -124,7 +124,6 @@ const nameError = document.querySelector("#name-error");
 const ownerTools = document.querySelector("#owner-tools");
 const sharedNote = document.querySelector("#shared-note");
 const shareError = document.querySelector("#share-error");
-const shareCode = document.querySelector("#share-code");
 const memberList = document.querySelector("#member-list");
 const unlinkBtn = document.querySelector("#unlink-btn");
 const unlinkBox = document.querySelector("#unlink-box");
@@ -139,7 +138,8 @@ let mode = "signin";
 let confirmAction = null;
 let switcherKey = "";
 let memberKey = "";
-const turnerAnim = { ready: false, code: "", side: 0, from: 0, to: 0, moving: false, started: 0, duration: 10000, wasTurning: false };
+const turnerAnim = { ready: false, code: "", side: 0, from: 0, to: 0, moving: false, started: 0, duration: 10000, wasTurning: false, optimistic: false, holdUntil: 0 };
+const fanPreview = { code: "", until: 0 };
 let saving = false;
 let climate = [];
 let climateCode = "";
@@ -150,7 +150,6 @@ let climateLoading = false;
 const CLIMATE_POLL_MS = 60000;
 let graphMode = "temp";
 let graphSpan = "all";
-const pulseWait = { code: "", kind: "", until: 0 };
 
 function asOne(value) {
   if (Array.isArray(value)) return value[0] || {};
@@ -321,9 +320,63 @@ function turnMs(seconds) {
   return Math.max(3000, (Number.isFinite(value) ? value : 10) * 1000);
 }
 
+function sideLabel(side) {
+  return side >= 0.5 ? t("RIGHT") : t("LEFT");
+}
+
+function startTurnPreview(seconds) {
+  if (turnerAnim.moving && turnerAnim.optimistic) return;
+  turnerAnim.from = turnerAnim.side;
+  turnerAnim.to = turnerAnim.side < 0.5 ? 1 : 0;
+  turnerAnim.started = performance.now();
+  turnerAnim.duration = turnMs(seconds);
+  turnerAnim.moving = true;
+  turnerAnim.optimistic = true;
+  turnerAnim.ready = true;
+  turnerAnim.holdUntil = Date.now() + 180000;
+  turner.classList.add("turning");
+  turnerState.textContent = t("TURNING");
+}
+
+function cancelTurnPreview() {
+  if (!turnerAnim.optimistic) return;
+  turnerAnim.optimistic = false;
+  turnerAnim.moving = false;
+  const device = selectedDevice();
+  const status = device ? asOne(device.device_status) : {};
+  const rest = status.motor_right ? 1 : 0;
+  turnerAnim.side = rest;
+  placeEggs(rest);
+  turner.classList.remove("turning");
+  turnerState.textContent = sideLabel(rest);
+}
+
+function settleOptimistic(rest, turning) {
+  const shown = turnerAnim.to >= 0.5 ? 1 : 0;
+  if (turnerAnim.moving) return shown;
+  const expired = Date.now() > turnerAnim.holdUntil;
+  if (rest === shown || (!turning && expired)) {
+    turnerAnim.optimistic = false;
+    turnerAnim.side = rest;
+    placeEggs(rest);
+    return rest;
+  }
+  turnerAnim.side = shown;
+  placeEggs(shown);
+  return shown;
+}
+
 function syncTurner(status, seconds) {
   const turning = Boolean(status.turning_active);
   const rest = status.motor_right ? 1 : 0;
+  if (turnerAnim.optimistic) {
+    const shown = settleOptimistic(rest, turning);
+    turnerAnim.wasTurning = turning;
+    const moving = turnerAnim.moving;
+    turner.classList.toggle("turning", moving);
+    turnerState.textContent = moving ? t("TURNING") : sideLabel(turnerAnim.optimistic ? shown : rest);
+    return;
+  }
   if (!turnerAnim.ready) {
     turnerAnim.ready = true;
     turnerAnim.wasTurning = turning;
@@ -340,25 +393,19 @@ function syncTurner(status, seconds) {
       turnerAnim.side = rest;
       placeEggs(rest);
     }
-  } else if (turning && !turnerAnim.wasTurning) {
+  } else if (turning && !turnerAnim.wasTurning && !turnerAnim.moving) {
     turnerAnim.from = turnerAnim.side;
     turnerAnim.to = turnerAnim.side < 0.5 ? 1 : 0;
     turnerAnim.started = performance.now();
     turnerAnim.duration = turnMs(seconds);
     turnerAnim.moving = true;
   } else if (!turning && !turnerAnim.moving && Math.abs(turnerAnim.side - rest) > 0.02) {
-    turnerAnim.from = turnerAnim.side;
-    turnerAnim.to = rest;
-    turnerAnim.started = performance.now();
-    turnerAnim.duration = turnMs(seconds);
-    turnerAnim.moving = true;
-  } else if (!turning && turnerAnim.wasTurning && !turnerAnim.moving) {
     turnerAnim.side = rest;
     placeEggs(rest);
   }
   turnerAnim.wasTurning = turning;
   turner.classList.toggle("turning", turning || turnerAnim.moving);
-  turnerState.textContent = turning || turnerAnim.moving ? t("TURNING") : rest ? t("RIGHT") : t("LEFT");
+  turnerState.textContent = turning || turnerAnim.moving ? t("TURNING") : sideLabel(rest);
 }
 
 function tickTurner() {
@@ -368,7 +415,14 @@ function tickTurner() {
     placeEggs(turnerAnim.side);
     if (progress >= 1) {
       turnerAnim.moving = false;
-      turner.classList.toggle("turning", turnerAnim.wasTurning);
+      turnerAnim.side = turnerAnim.to;
+      if (turnerAnim.optimistic) {
+        turner.classList.remove("turning");
+        turnerState.textContent = sideLabel(turnerAnim.to);
+      } else {
+        turner.classList.toggle("turning", turnerAnim.wasTurning);
+        if (!turnerAnim.wasTurning) turnerState.textContent = sideLabel(turnerAnim.to);
+      }
     }
   }
   requestAnimationFrame(tickTurner);
@@ -480,15 +534,16 @@ function paintDash(device) {
   heatState.textContent = heating ? `${status.heater_duty}%` : t("OFF");
   dropIcon.classList.toggle("on", Boolean(status.humidifier_on));
   dropState.textContent = status.humidifier_on ? t("ON") : t("OFF");
-  const turnWaiting = pulsePending("turn", device) && !status.turning_active;
-  const ventWaiting = pulsePending("vent", device) && !status.vent_fan_on;
-  fanIcon.classList.toggle("on", Boolean(status.vent_fan_on));
-  fanState.textContent = ventWaiting ? t("REQUESTED") : status.vent_fan_on ? t("FRESH_AIR_ON") : t("FRESH_AIR_OFF");
-  fanIcon.disabled = offline || saving || Boolean(status.vent_fan_on) || ventWaiting;
-  turnNow.disabled = offline || saving || Boolean(status.turning_active) || Boolean(status.lockdown) || turnWaiting;
+  const fanOn = Boolean(status.vent_fan_on);
+  if (fanPreview.code && fanPreview.code !== device.code) fanPreview.code = "";
+  if (fanOn || Date.now() > fanPreview.until) fanPreview.code = "";
+  const showFan = fanOn || fanPreview.code === device.code;
+  fanIcon.classList.toggle("on", showFan);
+  fanState.textContent = showFan ? t("FRESH_AIR_ON") : t("FRESH_AIR_OFF");
+  fanIcon.disabled = offline || saving || showFan;
+  turnNow.disabled = offline || saving || Boolean(status.turning_active) || Boolean(status.lockdown) || turnerAnim.moving || turnerAnim.optimistic;
   if (status.lockdown) turnHint.textContent = t("LOCKDOWN");
-  else if (status.turning_active) turnHint.textContent = "";
-  else if (turnWaiting) turnHint.textContent = t("REQUESTED");
+  else if (status.turning_active || turnerAnim.moving) turnHint.textContent = "";
   else turnHint.textContent = t("TAP_TURN");
   fanIcon.setAttribute("aria-label", `${t("TAP_AIR")}. ${fanState.textContent}`);
   turnNow.setAttribute("aria-label", `${t("TAP_TURN")}. ${turnerState.textContent}`);
@@ -497,6 +552,7 @@ function paintDash(device) {
     turnerAnim.code = device.code;
     turnerAnim.ready = false;
     turnerAnim.moving = false;
+    turnerAnim.optimistic = false;
   }
   const minutes = Number(desired.custom_turn_interval_minutes);
   turnerNext.hidden = !status.session_active;
@@ -537,10 +593,6 @@ function paint() {
   }
   showView("dash");
   paintDash(device);
-}
-
-function pulsePending(kind, device) {
-  return Boolean(device) && pulseWait.code === device.code && pulseWait.kind === kind && Date.now() < pulseWait.until;
 }
 
 function climateDue() {
@@ -626,17 +678,9 @@ async function savePatch(patch) {
     if (error || !data || data.ok === false) {
       const reason = (data && data.error) || (error && error.message);
       showDashError(reason ? { text: reason } : { key: "ERR_SAVE" });
+      if (patch.turn_now) cancelTurnPreview();
+      if (patch.vent_now) fanPreview.code = "";
       return;
-    }
-    if (patch.turn_now) {
-      pulseWait.code = device.code;
-      pulseWait.kind = "turn";
-      pulseWait.until = Date.now() + 30000;
-    }
-    if (patch.vent_now) {
-      pulseWait.code = device.code;
-      pulseWait.kind = "vent";
-      pulseWait.until = Date.now() + 30000;
     }
     await refresh();
   } finally {
@@ -811,7 +855,6 @@ function paintAccess(device) {
   ownerTools.hidden = !owner;
   sharedNote.hidden = owner;
   setControl(boxName, device.name || "");
-  if (shareCode) shareCode.textContent = device.code;
   if (unlinkBox.dataset.code !== device.code) {
     unlinkBox.dataset.code = device.code;
     unlinkBox.hidden = true;
@@ -1124,8 +1167,22 @@ document.getElementById("graph-hum").addEventListener("click", () => openGraph("
     drawGraph();
   });
 });
-turnNow.addEventListener("click", () => savePatch({ turn_now: true }));
-fanIcon.addEventListener("click", () => savePatch({ vent_now: true }));
+turnNow.addEventListener("click", () => {
+  const device = selectedDevice();
+  if (!device || turnNow.disabled) return;
+  const desired = asOne(device.device_desired);
+  startTurnPreview(desired.turn_duration_sec);
+  savePatch({ turn_now: true });
+});
+fanIcon.addEventListener("click", () => {
+  const device = selectedDevice();
+  if (!device || fanIcon.disabled) return;
+  fanPreview.code = device.code;
+  fanPreview.until = Date.now() + 180000;
+  fanIcon.classList.add("on");
+  fanState.textContent = t("FRESH_AIR_ON");
+  savePatch({ vent_now: true });
+});
 drawGraph();
 
 if ("serviceWorker" in navigator) {
