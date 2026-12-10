@@ -1,4 +1,4 @@
-const CACHE = "egg-cubator-11";
+const CACHE = "egg-cubator-12";
 const SHELL = [
   "./",
   "./index.html",

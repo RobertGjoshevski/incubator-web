@@ -56,7 +56,10 @@ const client = window.supabase.createClient(cfg.url, cfg.key, {
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,
-    storage: window.localStorage
+    storage: window.localStorage,
+    // The browser lock deadlocks after the one-hour token refresh and the
+    // dashboard stops painting. Run auth without that lock.
+    lock: async (_name, _acquireTimeout, fn) => fn()
   }
 });
 
@@ -632,17 +635,57 @@ async function loadClimate() {
   }
 }
 
-async function refresh() {
+let refreshFlight = null;
+
+async function ensureSession() {
+  const expiresAt = (session && session.expires_at ? session.expires_at : 0) * 1000;
+  if (expiresAt && expiresAt - Date.now() > 120000) return true;
+  const refreshed = await client.auth.refreshSession();
+  if (refreshed.error || !refreshed.data.session) {
+    const current = await client.auth.getSession();
+    if (current.error || !current.data.session) return false;
+    session = current.data.session;
+    return true;
+  }
+  session = refreshed.data.session;
+  return true;
+}
+
+function refresh() {
+  if (!session) return Promise.resolve();
+  if (refreshFlight) return refreshFlight;
+  refreshFlight = refreshBody().finally(() => {
+    refreshFlight = null;
+  });
+  return refreshFlight;
+}
+
+async function refreshBody() {
   if (!session) return;
-  const deviceResult = await client
-    .from("devices")
-    .select("code,name,owner_id,last_seen_at,device_status(*),device_desired(*),device_members(email)")
-    .order("name")
-    .order("code");
+  let signedIn = true;
+  try {
+    signedIn = await ensureSession();
+  } catch (error) {
+    showNotice(error && error.message ? error.message : "Network error");
+    if (devices.length) paint();
+    return;
+  }
+  if (!signedIn || !session) return;
+  let deviceResult;
+  try {
+    deviceResult = await client
+      .from("devices")
+      .select("code,name,owner_id,last_seen_at,device_status(*),device_desired(*),device_members(email)")
+      .order("name")
+      .order("code");
+  } catch (error) {
+    showNotice(error && error.message ? error.message : "Network error");
+    if (devices.length) paint();
+    return;
+  }
   if (deviceResult.error) {
     showNotice(deviceResult.error.message);
     if (devices.length) paint();
-    else showView("dash");
     return;
   }
   devices = deviceResult.data || [];
@@ -1225,3 +1268,7 @@ setInterval(() => {
   if (!session || document.hidden) return;
   refresh();
 }, 5000);
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refresh();
+});
