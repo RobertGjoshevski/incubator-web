@@ -54,7 +54,6 @@
         </div>
         <div class="actions">
           <button class="ghost" type="button" data-install data-i18n="INSTALL" hidden>Install app</button>
-          <button class="ghost" type="button" data-signout data-i18n="SIGN_OUT">Sign out</button>
         </div>
       </header>
       <p class="install-note quiet" data-install-note hidden></p>
@@ -69,6 +68,7 @@
           <button class="solid" type="submit" data-i18n="LINK_BTN">Link incubator</button>
         </div>
       </form>
+      <button class="ghost foot-signout" type="button" data-signout data-i18n="SIGN_OUT">Sign out</button>
     </div>
   </section>
 
@@ -85,7 +85,6 @@
         </div>
         <div class="actions">
           <button class="ghost" type="button" data-install data-i18n="INSTALL" hidden>Install app</button>
-          <button class="ghost" type="button" data-signout data-i18n="SIGN_OUT">Sign out</button>
         </div>
       </header>
       <p class="install-note quiet" data-install-note hidden></p>
@@ -105,12 +104,14 @@
 
           <article class="gauge-card" id="temp-card" role="button" tabindex="0">
             <div class="gauge-top">
-              <span data-i18n="TEMPERATURE">Temperature</span>
               <div id="heat-icon" class="actuator heat" data-i18n-title="HEATER" title="Heater">
                 <svg viewBox="0 0 32 32" aria-hidden="true">
                   <path d="M5 7h20l3 3.5H8L5 14h20l3 3.5H5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
-                <span id="heat-state">Off</span>
+              </div>
+              <div class="gauge-copy">
+                <span class="gauge-title" data-i18n="TEMPERATURE">Temperature</span>
+                <span id="heat-state" class="gauge-state">Off</span>
               </div>
             </div>
             <svg class="gauge" viewBox="0 0 200 118" role="img" data-i18n-aria="TEMPERATURE" aria-label="Temperature">
@@ -127,13 +128,15 @@
 
           <article class="gauge-card" id="hum-card" role="button" tabindex="0">
             <div class="gauge-top">
-              <span data-i18n="HUMIDITY">Humidity</span>
               <div id="drop-icon" class="actuator humid" data-i18n-title="HUMIDIFIER" title="Humidifier">
                 <svg viewBox="0 0 32 32" aria-hidden="true">
                   <path d="M16 4s-9 10-9 16a9 9 0 1 0 18 0c0-6-9-16-9-16z" fill="currentColor"/>
                   <circle cx="12.5" cy="18" r="2" fill="#f3eadc"/>
                 </svg>
-                <span id="drop-state">Off</span>
+              </div>
+              <div class="gauge-copy">
+                <span class="gauge-title" data-i18n="HUMIDITY">Humidity</span>
+                <span id="drop-state" class="gauge-state">Off</span>
               </div>
             </div>
             <svg class="gauge" viewBox="0 0 200 118" role="img" data-i18n-aria="HUMIDITY" aria-label="Humidity">
@@ -154,19 +157,6 @@
                 <strong data-i18n="TURNER">Turner</strong>
                 <span id="turner-state" class="quiet"></span>
               </div>
-              <button id="fan-icon" class="actuator fan tap" type="button" data-i18n-title="TAP_AIR" title="Tap for fresh air">
-                <svg viewBox="0 0 32 32" aria-hidden="true">
-                  <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="1.7"/>
-                  <g class="blades" fill="currentColor">
-                    <ellipse cx="16" cy="8.2" rx="3.1" ry="5.4"/>
-                    <ellipse cx="16" cy="8.2" rx="3.1" ry="5.4" transform="rotate(90 16 16)"/>
-                    <ellipse cx="16" cy="8.2" rx="3.1" ry="5.4" transform="rotate(180 16 16)"/>
-                    <ellipse cx="16" cy="8.2" rx="3.1" ry="5.4" transform="rotate(270 16 16)"/>
-                  </g>
-                  <circle class="hub" cx="16" cy="16" r="2.3"/>
-                </svg>
-                <span id="fan-state">Fresh air off</span>
-              </button>
             </div>
             <button id="turn-now" class="tap turn-hit" type="button">
               <div class="tray">
@@ -186,22 +176,24 @@
       <section class="card history" id="history">
         <div class="history-head">
           <h2 data-i18n="HISTORY">History</h2>
-          <div class="history-tools">
-            <div class="seg ranges" role="group" data-i18n-aria="RANGE" aria-label="Range">
-              <button id="range-all" class="ghost" type="button" aria-pressed="true" data-i18n="RANGE_ALL">All</button>
-              <button id="range-24h" class="ghost" type="button" aria-pressed="false" data-i18n="RANGE_24H">24h</button>
-              <button id="range-1h" class="ghost" type="button" aria-pressed="false" data-i18n="RANGE_1H">1h</button>
-            </div>
-            <div class="seg" role="group" data-i18n-aria="HISTORY" aria-label="History">
-              <button id="graph-temp" class="ghost" type="button" aria-pressed="true" data-i18n="TEMPERATURE">Temperature</button>
-              <button id="graph-hum" class="ghost" type="button" aria-pressed="false" data-i18n="HUMIDITY">Humidity</button>
-            </div>
+          <div class="seg ranges" role="group" data-i18n-aria="RANGE" aria-label="Range">
+            <button id="range-all" class="ghost" type="button" aria-pressed="true" data-i18n="RANGE_ALL">All</button>
+            <button id="range-24h" class="ghost" type="button" aria-pressed="false" data-i18n="RANGE_24H">24h</button>
+            <button id="range-1h" class="ghost" type="button" aria-pressed="false" data-i18n="RANGE_1H">1h</button>
           </div>
+        </div>
+        <div class="seg channels" role="group" data-i18n-aria="HISTORY" aria-label="History">
+          <button id="graph-temp" class="ghost" type="button" aria-pressed="true" data-i18n="TEMPERATURE">Temperature</button>
+          <button id="graph-hum" class="ghost" type="button" aria-pressed="false" data-i18n="HUMIDITY">Humidity</button>
         </div>
         <p class="quiet" data-i18n="HISTORY_HELP">The strip under the line shows when the heater or humidifier was on.</p>
         <p id="plot-empty" class="quiet">No readings yet. They appear once the updated incubator is online.</p>
         <div id="plot-wrap" class="plot-wrap" hidden>
-          <canvas id="climate-plot" width="640" height="220"></canvas>
+          <p id="plot-cursor" class="plot-cursor" aria-live="polite" hidden></p>
+          <div class="plot-stage">
+            <canvas id="climate-plot" width="640" height="220"></canvas>
+            <div id="plot-line" class="plot-line" hidden aria-hidden="true"><i id="plot-dot"></i></div>
+          </div>
           <div class="plot-meta">
             <span id="plot-start"></span>
             <span id="plot-stats"></span>
@@ -211,8 +203,9 @@
         </div>
       </section>
 
-      <form id="controls-form" class="card controls">
-        <h2 data-i18n="CONTROLS">Controls</h2>
+      <details class="more card controls">
+        <summary data-i18n="CONTROLS">Controls</summary>
+        <form id="controls-form">
         <p class="quiet" data-i18n="CONTROLS_HELP">The incubator picks these up within a few seconds. The box still enforces its own safety limits.</p>
         <div class="grid">
           <div>
@@ -235,14 +228,6 @@
             <label class="check" for="hum-hold"><input id="hum-hold" type="checkbox"><span data-i18n="HOLD_HUM">Hold this humidity</span></label>
           </div>
           <div>
-            <label for="vent-every" data-i18n="FRESH_AIR">Fresh air</label>
-            <select id="vent-every"></select>
-          </div>
-          <div>
-            <label for="vent-run" data-i18n="FRESH_AIR_RUN">Fresh air run</label>
-            <select id="vent-run"></select>
-          </div>
-          <div>
             <label for="turn-duration" data-i18n="TURN_DURATION">Turn duration (sec)</label>
             <input id="turn-duration" type="number" min="3" max="60" step="1">
           </div>
@@ -258,10 +243,11 @@
             <button id="confirm-no" class="ghost" type="button" data-i18n="CANCEL">Cancel</button>
           </div>
         </div>
-      </form>
+        </form>
+      </details>
 
-      <section class="card access" id="access-card">
-        <h2 data-i18n="NAME">Name</h2>
+      <details class="more card access" id="access-card">
+        <summary data-i18n="NAME">Name</summary>
         <form id="name-form">
           <label for="box-name" data-i18n="NAME_LABEL">Name on the incubator</label>
           <input id="box-name" maxlength="20" autocomplete="off" data-i18n-placeholder="NAME_PLACEHOLDER" placeholder="House 1">
@@ -284,7 +270,7 @@
           </div>
         </div>
         <p id="shared-note" class="quiet" data-i18n="SHARED_NOTE" hidden>You joined this incubator with its code. The first account can remove people or unlink it.</p>
-      </section>
+      </details>
 
       <details class="more card">
         <summary data-i18n="LINK_ANOTHER">Link another incubator</summary>
@@ -298,6 +284,7 @@
           </div>
         </form>
       </details>
+      <button class="ghost foot-signout" type="button" data-signout data-i18n="SIGN_OUT">Sign out</button>
     </div>
   </section>
 

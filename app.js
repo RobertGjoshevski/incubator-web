@@ -94,8 +94,6 @@ const heatIcon = document.querySelector("#heat-icon");
 const heatState = document.querySelector("#heat-state");
 const dropIcon = document.querySelector("#drop-icon");
 const dropState = document.querySelector("#drop-state");
-const fanIcon = document.querySelector("#fan-icon");
-const fanState = document.querySelector("#fan-state");
 const turnNow = document.querySelector("#turn-now");
 const turnHint = document.querySelector("#turn-hint");
 const tempCard = document.querySelector("#temp-card");
@@ -112,8 +110,6 @@ const tempHold = document.querySelector("#temp-hold");
 const humInput = document.querySelector("#hum");
 const humHold = document.querySelector("#hum-hold");
 const turnSelect = document.querySelector("#turn");
-const ventEvery = document.querySelector("#vent-every");
-const ventRun = document.querySelector("#vent-run");
 const turnDuration = document.querySelector("#turn-duration");
 const controlsForm = document.querySelector("#controls-form");
 const hatchBtn = document.querySelector("#hatch-btn");
@@ -142,7 +138,6 @@ let confirmAction = null;
 let switcherKey = "";
 let memberKey = "";
 const turnerAnim = { ready: false, code: "", side: 0, from: 0, to: 0, moving: false, started: 0, duration: 10000, wasTurning: false, optimistic: false, holdUntil: 0 };
-const fanPreview = { code: "", until: 0 };
 let saving = false;
 let climate = [];
 let climateCode = "";
@@ -153,6 +148,8 @@ let climateLoading = false;
 const CLIMATE_POLL_MS = 60000;
 let graphMode = "temp";
 let graphSpan = "all";
+let plotFrame = null;
+let plotCursorEpoch = null;
 
 function asOne(value) {
   if (Array.isArray(value)) return value[0] || {};
@@ -296,11 +293,6 @@ function rebuildSelects() {
     { value: -1, label: t("EGG_PRESET_PLAIN") },
     ...[60, 90, 120, 180, 240, 300, 360, 480, 720].map((minutes) => ({ value: minutes, label: t("EVERY_MIN", { n: minutes }) }))
   ]);
-  fillSelect(ventEvery, [
-    { value: 0, label: t("OFF") },
-    ...[30, 60, 90, 120, 150, 180, 240, 300, 360].map((minutes) => ({ value: minutes, label: t("EVERY_MIN", { n: minutes }) }))
-  ]);
-  fillSelect(ventRun, [10, 20, 30, 40, 50, 60, 90, 120].map((seconds) => ({ value: seconds, label: t("SECONDS", { n: seconds }) })));
 }
 
 function hatchingNow(status, desired) {
@@ -457,6 +449,7 @@ function paintSwitcher(device) {
       climateError = "";
       climateFetchedCode = "";
       climateFetchedAt = 0;
+      plotCursorEpoch = null;
       paint();
       drawGraph();
       refresh();
@@ -537,18 +530,10 @@ function paintDash(device) {
   heatState.textContent = heating ? `${status.heater_duty}%` : t("OFF");
   dropIcon.classList.toggle("on", Boolean(status.humidifier_on));
   dropState.textContent = status.humidifier_on ? t("ON") : t("OFF");
-  const fanOn = Boolean(status.vent_fan_on);
-  if (fanPreview.code && fanPreview.code !== device.code) fanPreview.code = "";
-  if (fanOn || Date.now() > fanPreview.until) fanPreview.code = "";
-  const showFan = fanOn || fanPreview.code === device.code;
-  fanIcon.classList.toggle("on", showFan);
-  fanState.textContent = showFan ? t("FRESH_AIR_ON") : t("FRESH_AIR_OFF");
-  fanIcon.disabled = offline || saving || showFan;
   turnNow.disabled = offline || saving || Boolean(status.turning_active) || Boolean(status.lockdown) || turnerAnim.moving || turnerAnim.optimistic;
   if (status.lockdown) turnHint.textContent = t("LOCKDOWN");
   else if (status.turning_active || turnerAnim.moving) turnHint.textContent = "";
   else turnHint.textContent = t("TAP_TURN");
-  fanIcon.setAttribute("aria-label", `${t("TAP_AIR")}. ${fanState.textContent}`);
   turnNow.setAttribute("aria-label", `${t("TAP_TURN")}. ${turnerState.textContent}`);
 
   if (turnerAnim.code !== device.code) {
@@ -574,8 +559,6 @@ function paintDash(device) {
   setCheck(tempHold, desired.custom_temperature_enabled);
   setControl(humInput, inputNumber(desired.custom_humidity_percent, 0));
   setCheck(humHold, desired.custom_humidity_enabled);
-  setControl(ventEvery, desired.vent_interval_min ?? 120);
-  setControl(ventRun, desired.vent_duration_sec ?? 30);
   setControl(turnDuration, desired.turn_duration_sec ?? 10);
 
   hatchBtn.textContent = hatching ? t("STOP_HATCH") : t("START_HATCH");
@@ -722,7 +705,6 @@ async function savePatch(patch) {
       const reason = (data && data.error) || (error && error.message);
       showDashError(reason ? { text: reason } : { key: "ERR_SAVE" });
       if (patch.turn_now) cancelTurnPreview();
-      if (patch.vent_now) fanPreview.code = "";
       return;
     }
     await refresh();
@@ -861,8 +843,6 @@ controlsForm.addEventListener("submit", (event) => {
     custom_humidity_enabled: humHold.checked,
     custom_humidity_percent: Number(humInput.value),
     custom_turn_interval_minutes: Number(turnSelect.value),
-    vent_interval_min: Number(ventEvery.value),
-    vent_duration_sec: Number(ventRun.value),
     turn_duration_sec: Number(turnDuration.value)
   });
 });
@@ -1044,6 +1024,8 @@ function drawGraph() {
   });
   const samples = samplesInSpan(climateCode === selected ? climate : []);
   if (!samples.length) {
+    plotFrame = null;
+    hidePlotCursor();
     wrap.hidden = true;
     empty.hidden = false;
     empty.textContent = climateError ? t("CLIMATE_ERR") : t("NO_CLIMATE");
@@ -1171,6 +1153,97 @@ function drawGraph() {
     legendItem(lineColor, false, tempMode ? t("TEMPERATURE") : t("HUMIDITY")),
     legendItem(barColor, true, tempMode ? t("HEATER") : t("HUMIDIFIER"))
   );
+  plotFrame = { samples, width, height, xOf, yOf, valueOf, plotY, plotH, span, tempMode };
+  syncPlotCursor();
+}
+
+function hidePlotCursor() {
+  const line = document.getElementById("plot-line");
+  const read = document.getElementById("plot-cursor");
+  if (line) line.hidden = true;
+  if (read) read.hidden = true;
+}
+
+function cursorSample() {
+  if (!plotFrame || plotCursorEpoch == null || !plotFrame.samples.length) return null;
+  const samples = plotFrame.samples;
+  const first = Number(samples[0].epoch);
+  const last = Number(samples[samples.length - 1].epoch);
+  if (plotCursorEpoch < first || plotCursorEpoch > last) return null;
+  let best = samples[0];
+  let bestDist = Infinity;
+  samples.forEach((sample) => {
+    const dist = Math.abs(Number(sample.epoch) - plotCursorEpoch);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = sample;
+    }
+  });
+  return best;
+}
+
+function syncPlotCursor() {
+  const line = document.getElementById("plot-line");
+  const dot = document.getElementById("plot-dot");
+  const read = document.getElementById("plot-cursor");
+  const canvas = document.getElementById("climate-plot");
+  const sample = cursorSample();
+  if (!sample || !line || !read || !canvas || !plotFrame) {
+    hidePlotCursor();
+    return;
+  }
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = rect.width && plotFrame.width ? rect.width / plotFrame.width : 1;
+  const scaleY = rect.height && plotFrame.height ? rect.height / plotFrame.height : 1;
+  const value = plotFrame.valueOf(sample);
+  line.hidden = false;
+  line.style.left = `${plotFrame.xOf(sample.epoch) * scaleX}px`;
+  line.style.top = `${plotFrame.plotY * scaleY}px`;
+  line.style.height = `${plotFrame.plotH * scaleY}px`;
+  line.style.color = plotFrame.tempMode ? "var(--amber-deep)" : "var(--cool)";
+  if (dot) {
+    if (Number.isFinite(value)) {
+      dot.hidden = false;
+      dot.style.top = `${(plotFrame.yOf(value) - plotFrame.plotY) * scaleY}px`;
+    } else {
+      dot.hidden = true;
+    }
+  }
+  const time = document.createElement("span");
+  time.textContent = clockLabel(sample.epoch, plotFrame.span > 18 * 3600);
+  const temp = document.createElement("span");
+  temp.className = "temp";
+  temp.textContent = `${formatNumber(sample.temperature_c, 1)}°C`;
+  const hum = document.createElement("span");
+  hum.className = "hum";
+  hum.textContent = `${formatNumber(sample.humidity_percent, 0)}%`;
+  read.replaceChildren(time, temp, hum);
+  read.hidden = false;
+}
+
+function sampleNearX(x) {
+  let best = null;
+  let bestDist = Infinity;
+  plotFrame.samples.forEach((sample) => {
+    const dist = Math.abs(plotFrame.xOf(sample.epoch) - x);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = sample;
+    }
+  });
+  return best;
+}
+
+function seekPlot(event) {
+  const canvas = document.getElementById("climate-plot");
+  if (!canvas || !plotFrame || !plotFrame.samples.length) return;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width) return;
+  const x = ((event.clientX - rect.left) / rect.width) * plotFrame.width;
+  const sample = sampleNearX(x);
+  if (!sample) return;
+  plotCursorEpoch = Number(sample.epoch);
+  syncPlotCursor();
 }
 
 function samplesInSpan(rows) {
@@ -1210,21 +1283,17 @@ document.getElementById("graph-hum").addEventListener("click", () => openGraph("
     drawGraph();
   });
 });
+const climatePlot = document.getElementById("climate-plot");
+climatePlot.addEventListener("pointerdown", seekPlot);
+climatePlot.addEventListener("pointermove", (event) => {
+  if (event.pointerType === "mouse" || event.buttons > 0) seekPlot(event);
+});
 turnNow.addEventListener("click", () => {
   const device = selectedDevice();
   if (!device || turnNow.disabled) return;
   const desired = asOne(device.device_desired);
   startTurnPreview(desired.turn_duration_sec);
   savePatch({ turn_now: true });
-});
-fanIcon.addEventListener("click", () => {
-  const device = selectedDevice();
-  if (!device || fanIcon.disabled) return;
-  fanPreview.code = device.code;
-  fanPreview.until = Date.now() + 180000;
-  fanIcon.classList.add("on");
-  fanState.textContent = t("FRESH_AIR_ON");
-  savePatch({ vent_now: true });
 });
 drawGraph();
 

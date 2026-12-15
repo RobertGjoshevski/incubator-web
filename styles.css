@@ -219,6 +219,8 @@ select:disabled { opacity: 0.6; }
   align-items: stretch;
 }
 
+.board > * { min-width: 0; }
+
 .egg-card, .gauge-card, .turner {
   background: rgba(255, 255, 255, 0.62);
   border: 1px solid var(--line);
@@ -246,20 +248,49 @@ select:disabled { opacity: 0.6; }
 .gauge-card:nth-of-type(2) { grid-area: temp; }
 .gauge-card:nth-of-type(3) { grid-area: hum; }
 
-.gauge-top, .turner-head {
+.gauge-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.turner-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
-.gauge-top > span, .turner-head strong {
+.gauge-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.gauge-title, .turner-head strong {
   font-weight: 600;
+}
+
+.gauge-title,
+.gauge-state {
+  display: block;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.gauge-state {
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 500;
 }
 
 .gauge {
   width: 100%;
+  max-width: 100%;
   height: auto;
+  aspect-ratio: 200 / 118;
   display: block;
   margin-top: 2px;
 }
@@ -311,23 +342,17 @@ select:disabled { opacity: 0.6; }
 
 .actuator {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
   color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.actuator span {
-  max-width: 7.5rem;
-  text-align: end;
-  line-height: 1.15;
 }
 
 .actuator svg { width: 28px; height: 28px; display: block; }
 
 .actuator.heat.on { color: var(--heat); }
 .actuator.humid.on { color: var(--cool); }
-.actuator.fan.on { color: var(--amber-deep); }
+.gauge-card:has(.heat.on) .gauge-state { color: var(--heat); }
+.gauge-card:has(.humid.on) .gauge-state { color: var(--cool); }
 
 .actuator.heat.on svg,
 .actuator.humid.on svg {
@@ -338,15 +363,6 @@ select:disabled { opacity: 0.6; }
   0%, 42% { opacity: 1; }
   50%, 92% { opacity: 0.4; }
 }
-
-.fan .blades {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.fan.on .blades { animation: spin 0.8s linear infinite; }
-
-@keyframes spin { to { transform: rotate(360deg); } }
 
 .turner { grid-area: turn; }
 
@@ -402,8 +418,6 @@ select:disabled { opacity: 0.6; }
   display: block;
 }
 
-.fan .hub { fill: var(--card); stroke: currentColor; stroke-width: 1.4; }
-
 .tap {
   font: inherit;
   color: inherit;
@@ -425,19 +439,6 @@ select:disabled { opacity: 0.6; }
   background: rgba(224, 148, 58, 0.12);
 }
 
-.fan.tap {
-  width: auto;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 4px 8px;
-  background: rgba(255, 255, 255, 0.72);
-}
-
-.fan.tap:not(:disabled):hover,
-.fan.tap:not(:disabled):focus-visible {
-  background: rgba(224, 148, 58, 0.16);
-}
-
 button:disabled { cursor: default; }
 
 .gauge-card[role="button"] { cursor: pointer; }
@@ -448,20 +449,38 @@ button:disabled { cursor: default; }
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
 }
 
-.history-tools {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+.history-head h2 {
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 auto;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 
 .seg { display: flex; gap: 8px; flex-wrap: wrap; }
 
-.seg.ranges { flex-wrap: nowrap; gap: 4px; }
+.seg.ranges { flex: 0 0 auto; flex-wrap: nowrap; gap: 4px; }
+
+.seg.channels {
+  width: 100%;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.seg.channels button {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+  padding: 8px 6px;
+}
 
 .seg.ranges button {
   padding: 3px 8px;
@@ -484,10 +503,48 @@ button:disabled { cursor: default; }
   padding: 8px 8px 4px;
 }
 
+.plot-cursor:not([hidden]) {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  margin: 2px 4px 8px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.plot-cursor span { white-space: nowrap; }
+.plot-cursor .temp { color: var(--amber-deep); }
+.plot-cursor .hum { color: var(--cool); }
+
+.plot-stage { position: relative; }
+
+.plot-line {
+  position: absolute;
+  width: 0;
+  border-left: 1.5px dashed rgba(36, 25, 16, 0.7);
+  pointer-events: none;
+}
+
+.plot-line i {
+  position: absolute;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: currentColor;
+  border: 2px solid #fffaf3;
+  box-sizing: border-box;
+}
+
 #climate-plot {
   width: 100%;
   height: 220px;
   display: block;
+  touch-action: manipulation;
+  cursor: crosshair;
 }
 
 .plot-meta {
@@ -569,6 +626,15 @@ button:disabled { cursor: default; }
 .more { margin-top: 18px; }
 .more summary { cursor: pointer; font-weight: 600; }
 .more form { margin-top: 8px; }
+.more.controls,
+.more.access { margin-top: 18px; }
+
+.foot-signout {
+  display: block;
+  width: 100%;
+  margin-top: 18px;
+  text-align: center;
+}
 
 .access { margin-top: 18px; }
 .access h2:not(:first-child) { margin-top: 22px; }
@@ -586,7 +652,7 @@ button:disabled { cursor: default; }
 
 @media (max-width: 800px) {
   .board {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       "egg egg"
       "temp hum"
@@ -597,9 +663,36 @@ button:disabled { cursor: default; }
   .shell { width: min(980px, calc(100% - 20px)); }
 }
 
+@media (max-width: 640px) {
+  .board { gap: 8px; }
+  .panel { padding: 10px; }
+  .gauge-card { padding: 10px 8px 8px; }
+  .gauge-top { gap: 6px; }
+  .history-head h2 { font-size: 1.3rem; }
+  .seg.ranges button { padding: 4px 7px; }
+}
+
 @media (max-width: 520px) {
   .gauge .value { font-size: 22px; }
+  .gauge-title { font-size: 0.92rem; }
+  .gauge-state { font-size: 0.75rem; }
   .side { max-width: 4.2rem; font-size: 0.62rem; }
-  .actuator { font-size: 0.75rem; }
-  .actuator svg { width: 24px; height: 24px; }
+  .actuator svg { width: 22px; height: 22px; }
+}
+
+@media (max-width: 370px) {
+  .gauge-top {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "title title"
+      "icon state";
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 2px;
+  }
+  .gauge-copy { display: contents; }
+  .actuator { grid-area: icon; }
+  .gauge-title { grid-area: title; font-size: 0.86rem; }
+  .gauge-state { grid-area: state; }
 }
