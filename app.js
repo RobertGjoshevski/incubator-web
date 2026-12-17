@@ -148,6 +148,8 @@ let climateLoading = false;
 const CLIMATE_POLL_MS = 60000;
 let graphMode = "temp";
 let graphSpan = "all";
+const GRAPH_SPANS = ["all", "24h", "12h", "6h", "3h", "1h"];
+const GRAPH_SPAN_HOURS = { "24h": 24, "12h": 12, "6h": 6, "3h": 3, "1h": 1 };
 let plotFrame = null;
 let plotCursorEpoch = null;
 
@@ -990,6 +992,24 @@ function cssColor(name, fallback) {
   return value || fallback;
 }
 
+function temperatureAxis(minV, maxV) {
+  if (!Number.isFinite(minV) || !Number.isFinite(maxV)) return { yMin: 25, yMax: 45 };
+  const step = 5;
+  const pad = 2;
+  let yMin = Math.floor((minV - pad) / step) * step;
+  let yMax = Math.ceil((maxV + pad) / step) * step;
+  if (yMax - yMin < step) {
+    yMin -= step;
+    yMax += step;
+  }
+  return { yMin, yMax };
+}
+
+function axisLabel(value) {
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
 function clockLabel(epoch, withDay) {
   const date = new Date(Number(epoch) * 1000);
   if (!Number.isFinite(date.getTime())) return "--:--";
@@ -1018,7 +1038,7 @@ function drawGraph() {
   if (!canvas || !wrap || !empty || !tempBtn || !humBtn || !legend) return;
   tempBtn.setAttribute("aria-pressed", graphMode === "temp" ? "true" : "false");
   humBtn.setAttribute("aria-pressed", graphMode === "hum" ? "true" : "false");
-  ["all", "24h", "1h"].forEach((span) => {
+  GRAPH_SPANS.forEach((span) => {
     const button = document.getElementById(`range-${span}`);
     if (button) button.setAttribute("aria-pressed", graphSpan === span ? "true" : "false");
   });
@@ -1044,13 +1064,24 @@ function drawGraph() {
   ctx.clearRect(0, 0, width, height);
 
   const tempMode = graphMode !== "hum";
-  const yMin = tempMode ? 25 : 0;
-  const yMax = tempMode ? 45 : 100;
+  const valueOf = (sample) => tempMode ? Number(sample.temperature_c) : Number(sample.humidity_percent);
+  let minV = Infinity;
+  let maxV = -Infinity;
+  samples.forEach((sample) => {
+    const value = valueOf(sample);
+    if (Number.isFinite(value)) {
+      minV = Math.min(minV, value);
+      maxV = Math.max(maxV, value);
+    }
+  });
+  const axis = tempMode ? temperatureAxis(minV, maxV) : { yMin: 0, yMax: 100 };
+  const yMin = axis.yMin;
+  const yMax = axis.yMax;
   const lineColor = tempMode ? cssColor("--amber", "#e0943a") : cssColor("--cool", "#2f6b4f");
   const barColor = tempMode ? cssColor("--heat", "#a33b32") : "#1f6f8a";
   const muted = cssColor("--muted", "#746454");
   const grid = "rgba(36, 25, 16, 0.16)";
-  const plotX = 36;
+  const plotX = 40;
   const plotY = 8;
   const plotW = Math.max(40, width - plotX - 10);
   const plotH = height - 28;
@@ -1081,11 +1112,11 @@ function drawGraph() {
   ctx.font = "11px Outfit, sans-serif";
   ctx.textAlign = "right";
   ctx.textBaseline = "top";
-  ctx.fillText(String(yMax), plotX - 4, plotY);
+  ctx.fillText(axisLabel(yMax), plotX - 4, plotY);
   ctx.textBaseline = "middle";
-  ctx.fillText(String((yMin + yMax) / 2), plotX - 4, plotY + dataH / 2);
+  ctx.fillText(axisLabel((yMin + yMax) / 2), plotX - 4, plotY + dataH / 2);
   ctx.textBaseline = "bottom";
-  ctx.fillText(String(yMin), plotX - 4, plotY + dataH);
+  ctx.fillText(axisLabel(yMin), plotX - 4, plotY + dataH);
 
   const start = Number(samples[0].epoch);
   const end = Number(samples[samples.length - 1].epoch);
@@ -1095,21 +1126,10 @@ function drawGraph() {
     const pct = Math.max(0, Math.min(1, (value - yMin) / (yMax - yMin)));
     return plotY + dataH - 1 - pct * (dataH - 1);
   };
-  const valueOf = (sample) => tempMode ? Number(sample.temperature_c) : Number(sample.humidity_percent);
   const dutyOf = (sample) => {
     const duty = tempMode ? Number(sample.heater_duty) : Number(sample.humidifier_duty);
     return Number.isFinite(duty) ? Math.max(0, Math.min(100, duty)) : 0;
   };
-
-  let minV = Infinity;
-  let maxV = -Infinity;
-  samples.forEach((sample) => {
-    const value = valueOf(sample);
-    if (Number.isFinite(value)) {
-      minV = Math.min(minV, value);
-      maxV = Math.max(maxV, value);
-    }
-  });
 
   ctx.fillStyle = barColor;
   samples.forEach((sample, index) => {
@@ -1248,7 +1268,8 @@ function seekPlot(event) {
 
 function samplesInSpan(rows) {
   if (graphSpan === "all" || rows.length === 0) return rows;
-  const hours = graphSpan === "1h" ? 1 : 24;
+  const hours = GRAPH_SPAN_HOURS[graphSpan];
+  if (!hours) return rows;
   const end = Number(rows[rows.length - 1].epoch);
   if (!Number.isFinite(end)) return rows;
   const cutoff = end - hours * 3600;
@@ -1277,7 +1298,7 @@ bindGraphCard(tempCard, "temp");
 bindGraphCard(humCard, "hum");
 document.getElementById("graph-temp").addEventListener("click", () => openGraph("temp"));
 document.getElementById("graph-hum").addEventListener("click", () => openGraph("hum"));
-["all", "24h", "1h"].forEach((span) => {
+GRAPH_SPANS.forEach((span) => {
   document.getElementById(`range-${span}`).addEventListener("click", () => {
     graphSpan = span;
     drawGraph();

@@ -463,7 +463,13 @@ button:disabled { cursor: default; }
 
 .seg { display: flex; gap: 8px; flex-wrap: wrap; }
 
-.seg.ranges { flex: 0 0 auto; flex-wrap: nowrap; gap: 4px; }
+.seg.ranges {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
 
 .seg.channels {
   width: 100%;
@@ -668,7 +674,9 @@ button:disabled { cursor: default; }
   .panel { padding: 10px; }
   .gauge-card { padding: 10px 8px 8px; }
   .gauge-top { gap: 6px; }
-  .history-head h2 { font-size: 1.3rem; }
+  .history-head { flex-wrap: wrap; align-items: flex-start; }
+  .history-head h2 { font-size: 1.3rem; flex: 1 1 auto; }
+  .seg.ranges { flex: 1 1 100%; justify-content: flex-start; }
   .seg.ranges button { padding: 4px 7px; }
 }
 
